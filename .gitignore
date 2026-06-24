@@ -1,0 +1,8 @@
+node_modules/
+.venv/
+downloads/
+wireguard/
+data/
+mullvad_wireguard_linux_all_all.zip
+Zone.Identifier
+*.confZone.Identifier

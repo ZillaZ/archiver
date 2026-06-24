@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Archiver</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0d1117;--surface:#161b22;--border:#30363d;--text:#c9d1d9;--text-dim:#8b949e;--accent:#58a6ff;--accent-hover:#79c0ff;--danger:#f85149;--danger-hover:#ff6b63;--success:#3fb950;--radius:6px;--font:system-ui,-apple-system,sans-serif}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh}
+.container{max-width:960px;margin:0 auto;padding:16px}
+.tabs{display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:20px}
+.tab{background:none;border:none;color:var(--text-dim);padding:10px 20px;font-size:15px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;transition:color .15s,border-color .15s}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-content{display:none}
+.tab-content.active{display:block}
+h2{font-size:18px;font-weight:600;margin-bottom:16px}
+
+/* Watchlist */
+.form-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:20px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:12px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.5px}
+.field input,.field select{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:8px 12px;color:var(--text);font-size:14px}
+.field input:focus,.field select:focus{outline:none;border-color:var(--accent)}
+.field input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
+.check-row{display:flex;gap:16px;align-items:center}
+.btn{padding:8px 16px;border:none;border-radius:var(--radius);font-size:14px;cursor:pointer;font-weight:500;transition:background .15s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-danger{background:transparent;border:1px solid var(--danger);color:var(--danger);padding:4px 10px;font-size:12px}
+.btn-danger:hover{background:var(--danger);color:#fff}
+
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);font-size:14px}
+th{color:var(--text-dim);font-size:12px;text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+tr:hover td{background:var(--surface)}
+.check{color:var(--success)}
+.cross{color:var(--text-dim)}
+
+/* Recordings */
+.breadcrumb{display:flex;flex-wrap:wrap;gap:4px 8px;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:16px;font-size:13px}
+.breadcrumb a{color:var(--accent);text-decoration:none;cursor:pointer}
+.breadcrumb a:hover{text-decoration:underline}
+.breadcrumb .sep{color:var(--text-dim)}
+.breadcrumb .current{color:var(--text-dim)}
+.file-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.file-item{display:flex;flex-direction:column;padding:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;font-size:14px;overflow:hidden;transition:border-color .15s}
+.file-item:hover{border-color:var(--accent)}
+.file-item .thumb{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--bg)}
+.file-item .icon-wrap{width:100%;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;background:var(--bg);font-size:32px}
+.file-item .info{display:flex;align-items:center;gap:6px;padding:8px 10px}
+.file-item .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.file-item .size{font-size:11px;color:var(--text-dim);flex-shrink:0;white-space:nowrap}
+
+.preview{padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-top:16px}
+.preview video,.preview audio{width:100%;display:block;border-radius:var(--radius)}
+.preview img{max-width:100%;max-height:70vh;display:block;border-radius:var(--radius)}
+.preview .name{margin-bottom:10px;font-weight:500}
+
+.toast{position:fixed;bottom:20px;right:20px;padding:12px 20px;border-radius:var(--radius);font-size:14px;z-index:100;opacity:0;transform:translateY(10px);transition:opacity .3s,transform .3s}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast-success{background:var(--success);color:#fff}
+.toast-error{background:var(--danger);color:#fff}
+
+.empty{color:var(--text-dim);text-align:center;padding:40px 20px;font-size:14px}
+
+@media(max-width:600px){
+.container{padding:10px}
+.form-row{flex-direction:column;gap:10px}
+.field{width:100%}
+.field input,.field select{width:100%}
+.check-row{gap:12px}
+.file-grid{grid-template-columns:1fr}
+th,td{padding:8px 6px;font-size:13px}
+.tab{padding:10px 14px;font-size:14px}
+table{font-size:13px}
+.btn-primary{width:100%}
+}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="tabs">
+<button class="tab active" data-tab="watchlist">Watchlist</button>
+<button class="tab" data-tab="recordings">Recordings</button>
+</div>
+
+<div id="tab-watchlist" class="tab-content active">
+<h2>Add User</h2>
+<form id="add-form" class="form-row">
+<div class="field">
+<label>Username</label>
+<input type="text" name="username" placeholder="@channel" required>
+</div>
+<div class="field">
+<label>Platform</label>
+<select name="platform">
+<option value="youtube">YouTube</option>
+<option value="tiktok">TikTok</option>
+</select>
+</div>
+<div class="check-row">
+<div class="field">
+<label>Videos</label>
+<input type="checkbox" name="watchVideos" checked>
+</div>
+<div class="field">
+<label>Lives</label>
+<input type="checkbox" name="watchLives">
+</div>
+</div>
+<button type="submit" class="btn btn-primary">Add User</button>
+</form>
+
+<h2>Watched Users</h2>
+<div id="users-container">
+<table>
+<thead><tr><th>Username</th><th>Platform</th><th>Videos</th><th>Lives</th><th></th></tr></thead>
+<tbody id="users-body"></tbody>
+</table>
+</div>
+</div>
+
+<div id="tab-recordings" class="tab-content">
+<div id="breadcrumb" class="breadcrumb"></div>
+<div id="file-list" class="file-grid"></div>
+<div id="preview" class="preview" style="display:none"></div>
+</div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const API = ''
+
+function toast(msg, type='success') {
+const el = document.getElementById('toast')
+el.textContent = msg
+el.className = 'toast toast-' + type + ' show'
+setTimeout(() => el.classList.remove('show'), 3000)
+}
+
+async function api(url, opts) {
+const res = await fetch(API + url, opts)
+if (!res.ok) throw new Error(await res.text())
+return res
+}
+
+function qs(key) {
+return new URLSearchParams(location.search).get(key) || ''
+}
+
+function pushURL(tab, path) {
+const p = new URLSearchParams()
+p.set('tab', tab)
+if (path) p.set('path', path)
+history.pushState({ tab, path }, '', '/?' + p.toString())
+}
+
+function replaceURL(tab, path) {
+const p = new URLSearchParams()
+p.set('tab', tab)
+if (path) p.set('path', path)
+history.replaceState({ tab, path }, '', '/?' + p.toString())
+}
+
+// ---- Tabs ----
+function switchTab(name, path) {
+document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'))
+document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'))
+document.querySelector(`.tab[data-tab="${name}"]`).classList.add('active')
+document.getElementById('tab-' + name).classList.add('active')
+if (name === 'recordings') loadDir(path || '', false)
+}
+
+document.querySelectorAll('.tab').forEach(tab => {
+tab.addEventListener('click', () => {
+const name = tab.dataset.tab
+switchTab(name, name === 'recordings' ? currentPath : '')
+replaceURL(name, name === 'recordings' ? currentPath : '')
+})
+})
+
+// ---- Watchlist ----
+async function loadUsers() {
+const res = await api('/users?platform=all')
+const data = await res.json()
+document.getElementById('users-body').innerHTML = data.map(u => `<tr>
+<td>${u.username}</td>
+<td>${u.platform}</td>
+<td class="${u.watchVideos ? 'check' : 'cross'}">${u.watchVideos ? '✓' : '—'}</td>
+<td class="${u.watchLives ? 'check' : 'cross'}">${u.watchLives ? '✓' : '—'}</td>
+<td><button class="btn btn-danger" onclick="removeUser('${u.username}','${u.platform}')">✕</button></td>
+</tr>`).join('')
+}
+
+document.getElementById('add-form').addEventListener('submit', async e => {
+e.preventDefault()
+const fd = new FormData(e.target)
+try {
+await api('/users', {
+method: 'POST',
+headers: {'Content-Type':'application/json'},
+body: JSON.stringify({
+username: fd.get('username'),
+platform: fd.get('platform'),
+watchVideos: fd.has('watchVideos') ? 1 : 0,
+watchLives: fd.has('watchLives') ? 1 : 0
+})
+})
+toast('User added')
+e.target.reset()
+loadUsers()
+} catch (err) {
+toast('Error: ' + err.message, 'error')
+}
+})
+
+async function removeUser(username, platform) {
+if (!confirm('Remove ' + username + '?')) return
+try {
+await api('/users', {
+method: 'DELETE',
+headers: {'Content-Type':'application/json'},
+body: JSON.stringify({ username, platform })
+})
+toast('User removed')
+loadUsers()
+} catch (err) {
+toast('Error: ' + err.message, 'error')
+}
+}
+
+// ---- Recordings ----
+let currentPath = ''
+
+function formatSize(bytes) {
+if (!bytes) return ''
+if (bytes < 1024) return bytes + ' B'
+if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB'
+return (bytes/(1024*1024)).toFixed(1) + ' MB'
+}
+
+function renderBreadcrumb(bc) {
+document.getElementById('breadcrumb').innerHTML = bc.map((b,i) => {
+if (i === bc.length - 1) return '<span class="current">' + b.name + '</span>'
+return '<a onclick="goTo(\'' + b.path + '\')">' + b.name + '</a><span class="sep">/</span>'
+}).join('')
+}
+
+function renderFiles(entries) {
+const grid = document.getElementById('file-list')
+let html = ''
+if (currentPath) {
+const parent = currentPath.includes('/') ? currentPath.slice(0, currentPath.lastIndexOf('/')) : ''
+html += '<div class="file-item" onclick="goTo(\'' + parent + '\')">'
++ '<div class="icon-wrap">📁</div><div class="info"><span class="name">../</span></div></div>'
+}
+grid.innerHTML = html + entries.map(e => {
+const fp = currentPath ? currentPath + '/' + e.name : e.name
+const size = e.type === 'file' ? '<span class="size">' + formatSize(e.size) + '</span>' : ''
+if (e.type === 'directory') {
+return '<div class="file-item" onclick="goTo(\'' + fp + '\')">'
++ '<div class="icon-wrap">📁</div><div class="info"><span class="name">' + e.name + '/</span>' + size + '</div></div>'
+}
+const isVideo = ['mp4','webm','mov'].includes(e.ext)
+const isImage = ['jpg','jpeg','png','gif','webp'].includes(e.ext)
+if (isVideo || isImage) {
+return '<div class="file-item" onclick="previewFile(\'' + fp + '\',\'' + e.ext + '\')">'
++ '<img class="thumb" src="/api/thumb?path=' + encodeURIComponent(fp) + '" alt="" loading="lazy">'
++ '<div class="info"><span class="name">' + e.name + '</span>' + size + '</div></div>'
+}
+return '<div class="file-item" onclick="previewFile(\'' + fp + '\',\'' + e.ext + '\')">'
++ '<div class="icon-wrap">🎵</div><div class="info"><span class="name">' + e.name + '</span>' + size + '</div></div>'
+}).join('')
+}
+
+function showPreview(html) {
+const el = document.getElementById('preview')
+el.innerHTML = html
+el.style.display = 'block'
+}
+
+function hidePreview() {
+document.getElementById('preview').style.display = 'none'
+}
+
+function previewFile(filePath, ext) {
+const mediaUrl = '/api/file?path=' + encodeURIComponent(filePath)
+const name = filePath.split('/').pop()
+if (['mp4','webm','mov'].includes(ext)) {
+showPreview('<div class="name">' + name + '</div><video controls autoplay><source src="' + mediaUrl + '"></video>')
+} else if (['jpg','jpeg','png','gif','webp'].includes(ext)) {
+showPreview('<div class="name">' + name + '</div><img src="' + mediaUrl + '" alt="' + name + '">')
+} else if (['mp3','wav','ogg','flac'].includes(ext)) {
+showPreview('<div class="name">' + name + '</div><audio controls autoplay><source src="' + mediaUrl + '"></audio>')
+}
+}
+
+function goTo(dirPath) {
+currentPath = dirPath
+pushURL('recordings', dirPath || undefined)
+loadDir(dirPath, true)
+}
+
+async function loadDir(dirPath, showParent) {
+hidePreview()
+try {
+const res = await api('/api/dir?path=' + encodeURIComponent(dirPath))
+const data = await res.json()
+renderBreadcrumb(data.breadcrumb)
+renderFiles(data.entries)
+} catch (err) {
+toast('Error: ' + err.message, 'error')
+}
+}
+
+// ---- Init ----
+const initialTab = qs('tab') || 'watchlist'
+currentPath = qs('path')
+switchTab(initialTab, currentPath)
+loadUsers()
+
+window.addEventListener('popstate', () => {
+const tab = qs('tab') || 'watchlist'
+const path = qs('path')
+currentPath = path
+switchTab(tab, path)
+})
+</script>
+</body>
+</html>
