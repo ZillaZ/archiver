@@ -1,8 +1,6 @@
-FROM debian:bookworm-slim
+FROM node:26-bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates curl \
-    nodejs npm \
     python3 python3-venv \
     ffmpeg \
     wireguard-tools openresolv \
